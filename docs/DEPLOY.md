@@ -1,58 +1,41 @@
 # babyket backend — server deployment guide
 
 Run these on the **server** over SSH (not on your Windows machine). Assumes a fresh
-**Ubuntu 22.04 LTS** VPS and a sudo-capable user. Adjust versions/codenames if you use
-a different Ubuntu release (notes inline).
+**Ubuntu 24.04 LTS** VPS and a sudo-capable user.
 
-> **No domain yet:** nginx will serve over **HTTP on port 80 by IP**. certbot is
-> installed now, but an HTTPS cert can only be issued once a domain points at this
-> server (final section). Don't run certbot before then.
+Target setup:
+- Frontend: `https://babyket.meme` (hosted separately)
+- Backend API: `https://api.babyket.meme` → nginx → node on `127.0.0.1:3000`
+- Database: **MongoDB Atlas** (managed — nothing to install on the server)
+
+> **DNS first:** create an **A record** for `api.babyket.meme` pointing at the server's
+> public IP before the certbot step, and give it a few minutes to propagate.
 
 ---
 
 ## 0. Prerequisites
-
-- An Ubuntu 22.04 server you can SSH into, e.g. `ssh youruser@SERVER_IP`.
-- The server's public IP (call it `SERVER_IP`).
 
 ```bash
 sudo apt update && sudo apt upgrade -y
 sudo apt install -y git build-essential curl ufw
 ```
 
-## 1. Node.js 20 LTS + npm
+## 1. Node.js 22 LTS + npm
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
-node -v   # expect v20.x  (backend requires >= 20)
+node -v   # expect v22.x  (backend requires >= 20)
 npm -v
 ```
 
-## 2. MongoDB (REQUIRED — backend connects on startup)
+## 2. MongoDB Atlas (database)
 
-Pick **one**:
-
-### Option A — MongoDB Atlas (managed, simplest, no server install)
-1. Create a free M0 cluster at https://www.mongodb.com/atlas
-2. Add a database user + allow the server IP under Network Access.
-3. Copy the SRV connection string — you'll put it in `.env` as `MONGODB_URI`
-   (`mongodb+srv://user:pass@cluster.xxxx.mongodb.net`). Then **skip to step 3**.
-
-### Option B — local MongoDB Community 7.0 (self-hosted)
-```bash
-curl -fsSL https://www.mongodb.org/static/pgp/server-7.0.asc \
-  | sudo gpg -o /usr/share/keyrings/mongodb-server-7.0.gpg --dearmor
-echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-7.0.gpg ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse" \
-  | sudo tee /etc/apt/sources.list.d/mongodb-org-7.0.list
-sudo apt update
-sudo apt install -y mongodb-org
-sudo systemctl enable --now mongod
-mongosh --eval 'db.runCommand({ ping: 1 })'   # expect { ok: 1 }
-```
-> Ubuntu 24.04 (noble): MongoDB 7.0's `jammy` repo works, or use the `8.0` repo with
-> codename `noble`. Match the codename to your release.
-> Local default URI is `mongodb://127.0.0.1:27017` (the backend's default).
+1. Create a cluster at https://www.mongodb.com/atlas (free M0 is fine to start).
+2. **Database Access** → add a database user (username + password).
+3. **Network Access** → add the server's public IP to the allowlist.
+4. Copy the SRV connection string — it goes in `.env` as `MONGODB_URI`
+   (`mongodb+srv://user:pass@cluster.xxxx.mongodb.net`).
 
 ## 3. pm2 (process manager — keeps the backend running + restarts on boot/crash)
 
@@ -64,8 +47,7 @@ pm2 -v
 ## 4. nginx + certbot
 
 ```bash
-sudo apt install -y nginx
-sudo apt install -y certbot python3-certbot-nginx
+sudo apt install -y nginx certbot python3-certbot-nginx
 ```
 
 ## 5. Create /var/www and clone the backend
@@ -74,8 +56,8 @@ sudo apt install -y certbot python3-certbot-nginx
 sudo mkdir -p /var/www
 sudo chown -R "$USER":"$USER" /var/www
 cd /var/www
-git clone https://github.com/blockfile/ket.git
-cd ket
+git clone https://github.com/blockfile/babyket.git
+cd babyket
 npm install
 ```
 
@@ -93,16 +75,16 @@ PORT=3000
 # Keep TRUE until you are ready to move real funds (simulates everything, safe).
 DRY_RUN=true
 
-# Mongo: Atlas SRV string, or the local default below.
-MONGODB_URI=mongodb://127.0.0.1:27017
+# MongoDB Atlas SRV string (from step 2).
+MONGODB_URI=mongodb+srv://user:pass@cluster.xxxx.mongodb.net
 MONGODB_DB=babyket
 
 # Mints
 TOKEN_MINT=<your BABYKET mint>
 KET_MINT=9Pfync3ejPC9eHqVzq3nYQJAhyhjqpnB9UsaSfLxpump
 
-# Frontend origins allowed to call the API (comma-separated). Add your site here.
-CORS_ORIGINS=https://yourfrontend.com
+# Frontend origins allowed to call the API (comma-separated).
+CORS_ORIGINS=https://babyket.meme,https://www.babyket.meme
 
 # Protects POST /api/run|pause|resume. Generate one: `openssl rand -hex 32`
 API_KEY=<long-random-string>
@@ -119,11 +101,11 @@ API_KEY=<long-random-string>
 ## 7. Start with pm2
 
 ```bash
-cd /var/www/ket
+cd /var/www/babyket
 pm2 start server.js --name babyket
 pm2 save
 pm2 startup        # prints a `sudo ... ` command — copy/paste & run it to enable on boot
-pm2 logs babyket # watch the logs; Ctrl-C to exit
+pm2 logs babyket   # watch the logs; Ctrl-C to exit
 ```
 
 Verify it's up locally:
@@ -131,14 +113,14 @@ Verify it's up locally:
 curl http://127.0.0.1:3000/        # expect the babyket JSON banner
 ```
 
-## 8. nginx reverse proxy (HTTP, no domain yet)
+## 8. nginx reverse proxy for api.babyket.meme
 
 ```bash
 sudo tee /etc/nginx/sites-available/babyket >/dev/null <<'NGINX'
 server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    server_name _;          # replace with your domain when you have one
+    listen 80;
+    listen [::]:80;
+    server_name api.babyket.meme;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -172,26 +154,35 @@ sudo ufw --force enable
 sudo ufw status
 ```
 
-Now `http://SERVER_IP/` should return the babyket banner, and
-`http://SERVER_IP/summary` / `http://SERVER_IP/countdown` should return JSON.
+Now `http://api.babyket.meme/` should return the babyket banner (once DNS resolves).
 
-## 10. Later — add HTTPS once you have a domain
+## 10. HTTPS with certbot
 
-1. Point the domain's **A record** (and `www`) to `SERVER_IP`. Wait for DNS to propagate.
-2. Put the domain into nginx: edit `server_name _;` → `server_name yourdomain.com www.yourdomain.com;`, then `sudo nginx -t && sudo systemctl reload nginx`.
-3. Issue the cert (auto-configures HTTPS + renewal):
+With the A record for `api.babyket.meme` pointing at this server:
+
 ```bash
-sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
+sudo certbot --nginx -d api.babyket.meme
 sudo certbot renew --dry-run    # confirm auto-renewal works
 ```
-4. Update the backend `.env` `CORS_ORIGINS` to the `https://` domain and `pm2 restart babyket`.
+
+certbot rewrites the nginx config for HTTPS and installs auto-renewal. Final check:
+
+```bash
+curl https://api.babyket.meme/api/stats
+```
+
+Then point the frontend at it (frontend `.env`):
+```
+VITE_USE_MOCK=false
+VITE_API_BASE_URL=https://api.babyket.meme/api
+```
 
 ---
 
 ## Updating the deploy later
 
 ```bash
-cd /var/www/ket
+cd /var/www/babyket
 git pull
 npm install            # if dependencies changed
 pm2 restart babyket

@@ -73,10 +73,14 @@ app.use('/api', controlRoutes);
 app.use('/api', metricsRoutes);
 app.use('/api', streamRoutes);
 
-// Meme1 frontend endpoints (VITE_API_BASE_URL points at <this server>/api).
+// Meme1 frontend endpoints — mounted BOTH under /api and at the root, so the
+// site works whether it was built with VITE_API_BASE_URL=<host>/api or <host>.
 app.use('/api', siteRoutes);
 
-// Public, frontend-shaped endpoints (GET /activity, GET /stats) for the site.
+// Root mounts. siteRoutes first: its /stats (Meme1 shape) wins at the root;
+// the legacy public /stats shape remains only for anything still on it.
+app.use('/', siteRoutes);
+// Public, frontend-shaped endpoints (GET /activity, etc.) for the site.
 app.use('/', publicRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'not found' }));

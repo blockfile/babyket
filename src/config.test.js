@@ -9,7 +9,7 @@ test('config exposes BABYKET threshold reward-loop defaults', () => {
   assert.strictEqual(config.minHold, 100000);
   assert.strictEqual(config.pollSchedule, '*/5 * * * *');
   assert.strictEqual(config.dryRunFeePerPoll, 0.4);
-  assert.strictEqual(config.airdropBatchSize, 8);
+  assert.strictEqual(config.airdropBatchSize, 6);
   assert.ok(Array.isArray(config.clusters));
   assert.ok(Array.isArray(config.airdropExclude));
 });

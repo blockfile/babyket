@@ -121,7 +121,10 @@ const config = {
   rewardCapPct: num(process.env.REWARD_CAP_PCT, 0), // per-wallet weight cap, % of supply (0 = no cap)
   minHold: num(process.env.MIN_HOLD, 100000), // min BABYKET balance to qualify
   clusters: parseClusters(process.env.CLUSTERS), // wallet groups treated as one person for the cap
-  airdropBatchSize: num(process.env.AIRDROP_BATCH_SIZE, 8), // recipient transfers per tx
+  // Recipients per airdrop tx. Each costs 2 instructions (create ATA + transfer);
+  // 8 was measured at 1256 bytes > Solana's 1232-byte tx limit, so 6 is the safe
+  // default with headroom. Raise only if you verify the tx still fits.
+  airdropBatchSize: num(process.env.AIRDROP_BATCH_SIZE, 6),
   // Extra owner addresses excluded from airdrops (both pool vaults, etc.), comma-separated.
   airdropExclude: (process.env.AIRDROP_EXCLUDE || '')
     .split(',')
