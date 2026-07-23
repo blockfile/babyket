@@ -16,6 +16,7 @@ const controlRoutes = require('./src/routes/control');
 const metricsRoutes = require('./src/routes/metrics');
 const streamRoutes = require('./src/routes/stream');
 const publicRoutes = require('./src/routes/public');
+const siteRoutes = require('./src/routes/site');
 
 const app = express();
 
@@ -43,6 +44,12 @@ app.get('/', (req, res) => {
       'GET  /activity',
       'GET  /stats',
       'GET  /airdrops',
+      'GET  /api/token',
+      'GET  /api/stats',
+      'GET  /api/rewards',
+      'GET  /api/how-it-works',
+      'GET  /api/eligibility',
+      'GET  /api/socials',
       'GET  /api/status',
       'GET  /api/unclaimed',
       'GET  /api/stream (SSE live push)',
@@ -65,6 +72,9 @@ app.use('/api', cycleRoutes);
 app.use('/api', controlRoutes);
 app.use('/api', metricsRoutes);
 app.use('/api', streamRoutes);
+
+// Meme1 frontend endpoints (VITE_API_BASE_URL points at <this server>/api).
+app.use('/api', siteRoutes);
 
 // Public, frontend-shaped endpoints (GET /activity, GET /stats) for the site.
 app.use('/', publicRoutes);

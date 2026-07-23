@@ -132,6 +132,13 @@ const config = {
   mongoUri: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017',
   mongoDb: process.env.MONGODB_DB || 'babyket',
 
+  // Links served to the Meme1 frontend (GET /api/token, /api/socials). Blank =
+  // sensible defaults (pump.fun page / DexScreener chart for TOKEN_MINT).
+  buyUrl: process.env.BUY_URL || null,
+  socialTwitter: process.env.SOCIAL_TWITTER || null,
+  socialTelegram: process.env.SOCIAL_TELEGRAM || null,
+  socialChart: process.env.SOCIAL_CHART || null,
+
   // CORS allowlist (comma-separated). Default: localhost dev origins. Set to your
   // frontend domain(s) in production, or "*" to allow any origin.
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173')
